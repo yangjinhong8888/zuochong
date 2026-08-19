@@ -1,0 +1,41 @@
+{
+  "name": "zuochong",
+  "version": "1.0.0",
+  "description": "杨金洪是我爸爸 - 桌面宠物",
+  "main": "main.js",
+  "author": "yangjinhong",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.yangjinhong.zuochong",
+    "productName": "桌宠-杨金洪是我爸爸",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "user.jpg"
+    ],
+    "win": {
+      "target": ["portable", "nsis"],
+      "artifactName": "桌宠-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "artifactName": "桌宠-安装包-${version}.${ext}"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "artifactName": "桌宠-${version}.${ext}"
+    }
+  }
+}

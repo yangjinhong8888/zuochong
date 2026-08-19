@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>杨金洪是我爸爸</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  }
+  body { cursor: pointer; }
+
+  #stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ===== 气泡：固定在窗口顶部，不会被裁剪 ===== */
+  #bubble {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translate(-50%, 0) scale(0.6);
+    background: #fff;
+    color: #ff3b6b;
+    padding: 7px 12px;
+    border-radius: 16px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+    font-size: 13px;
+    font-weight: bold;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 10;
+  }
+  #bubble::after {
+    content: "";
+    position: absolute;
+    bottom: -5px;
+    left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 10px;
+    height: 10px;
+    background: #fff;
+  }
+  #bubble.show {
+    opacity: 1;
+    transform: translate(-50%, 4px) scale(1);
+  }
+
+  /* ===== 宠物容器：贴住窗口底部 ===== */
+  #pet-wrap {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    width: 150px;
+    height: 175px;
+    transform: translateX(-50%);
+  }
+
+  /* 宠物本体（头像+手脚，整体可翻转） */
+  #pet {
+    position: absolute;
+    inset: 0;
+    transform-origin: center bottom;
+  }
+  #pet.flip { transform: scaleX(-1); }
+
+  /* 头像 */
+  #avatar {
+    position: absolute;
+    left: 15px;       /* (150-120)/2 */
+    top: 30px;        /* 身体下沉，趴着爬的感觉 */
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: url('user.jpg') center/cover no-repeat;
+    box-shadow:
+      0 0 0 4px #fff,
+      0 0 0 7px #ff6b9d;
+    z-index: 2;
+  }
+
+  /* ===== 手 ===== */
+  .arm {
+    position: absolute;
+    top: 105px;
+    width: 13px;
+    height: 34px;
+    background: linear-gradient(#ffe3ec, #ffb8cd);
+    border-radius: 8px;
+    box-shadow: 0 0 0 2px #ff6b9d;
+    transform-origin: top center;
+    z-index: 3;
+  }
+  .arm.left  { left: 4px;  transform: rotate(18deg); }
+  .arm.right { right: 4px; transform: rotate(-18deg); }
+
+  /* ===== 脚 ===== */
+  .foot {
+    position: absolute;
+    bottom: 6px;
+    width: 26px;
+    height: 16px;
+    background: linear-gradient(#ffe3ec, #ffb8cd);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px #ff6b9d;
+    z-index: 1;
+  }
+  .foot.left  { left: 34px; }
+  .foot.right { right: 34px; }
+
+  /* ===== 爬行动画 ===== */
+  /* 身体平稳，仅缓慢轻微摇摆 */
+  #pet.walking #avatar {
+    animation: bodyCrawl 1.6s infinite ease-in-out;
+  }
+  @keyframes bodyCrawl {
+    0%, 100% { transform: rotate(-3deg); }
+    50%      { transform: rotate(3deg); }
+  }
+  /* 手缓慢交替划动 */
+  #pet.walking .arm.left  { animation: armCrawlL 1.6s infinite ease-in-out; }
+  #pet.walking .arm.right { animation: armCrawlR 1.6s infinite ease-in-out; }
+  @keyframes armCrawlL {
+    0%, 100% { transform: rotate(30deg); }
+    50%      { transform: rotate(0deg); }
+  }
+  @keyframes armCrawlR {
+    0%, 100% { transform: rotate(-30deg); }
+    50%      { transform: rotate(0deg); }
+  }
+  /* 脚缓慢交替蹬地 */
+  #pet.walking .foot.left  { animation: footCrawlL 1.6s infinite ease-in-out; }
+  #pet.walking .foot.right { animation: footCrawlR 1.6s infinite ease-in-out; }
+  @keyframes footCrawlL {
+    0%, 100% { transform: translateX(0); }
+    50%      { transform: translateX(-12px); }
+  }
+  @keyframes footCrawlR {
+    0%, 100% { transform: translateX(-12px); }
+    50%      { transform: translateX(0); }
+  }
+
+  /* 地面阴影 */
+  #shadow {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 96px;
+    height: 14px;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 70%);
+    border-radius: 50%;
+  }
+  #pet-wrap.walking #shadow {
+    animation: shadowPulse 1.6s infinite ease-in-out;
+  }
+  @keyframes shadowPulse {
+    0%, 100% { transform: translateX(-50%) scaleX(1);    opacity: 0.65; }
+    50%      { transform: translateX(-50%) scaleX(0.88); opacity: 0.5; }
+  }
+
+  /* ===== 设置面板 ===== */
+  #settings-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.25);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  #settings-mask.open { display: flex; }
+
+  #settings {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.3);
+    width: 170px;
+    padding: 14px 14px 12px;
+    font-size: 12px;
+    color: #333;
+  }
+  #settings h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: #ff3b6b;
+    text-align: center;
+  }
+  .avatar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  #avatar-preview {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: url('user.jpg') center/cover no-repeat;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #ff6b9d;
+    flex: none;
+  }
+  .btn {
+    display: inline-block;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    background: #ffe3ec;
+    color: #ff3b6b;
+    font-weight: bold;
+  }
+  .btn:hover { background: #ffc9da; }
+  .btn.primary { background: #ff6b9d; color: #fff; width: 100%; padding: 7px; margin-top: 4px; }
+  .btn.primary:hover { background: #ff4f8a; }
+  .btn.danger { background: #f2f2f2; color: #e04040; width: 100%; padding: 7px; margin-top: 6px; }
+  .btn.danger:hover { background: #e0d0d0; }
+
+  #dad-name {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #ffd0df;
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+    outline: none;
+    color: #333;
+  }
+  #dad-name:focus { border-color: #ff6b9d; }
+  .field-label {
+    display: block;
+    margin-bottom: 4px;
+    color: #888;
+  }
+
+  /* 爱心粒子 */
+
+  .heart {
+    position: absolute;
+    font-size: 18px;
+    color: #ff3b6b;
+    pointer-events: none;
+    animation: heartFloat 1s forwards;
+    z-index: 20;
+  }
+  @keyframes heartFloat {
+    0%   { opacity: 1; transform: translate(-50%, -50%) scale(0.6); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% - 60px)) scale(1.4); }
+  }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <div id="bubble">杨金洪是我爸爸！</div>
+    <div id="pet-wrap">
+      <div id="pet">
+        <div class="arm left"></div>
+        <div class="arm right"></div>
+        <div id="avatar"></div>
+        <div class="foot left"></div>
+        <div class="foot right"></div>
+      </div>
+      <div id="shadow"></div>
+    </div>
+
+    <!-- 右键弹出的设置面板 -->
+    <div id="settings-mask">
+      <div id="settings">
+        <h3>宠物设置</h3>
+        <div class="avatar-row">
+          <div id="avatar-preview"></div>
+          <button class="btn" id="btn-pick-avatar">更换头像</button>
+        </div>
+        <label class="field-label" for="dad-name">爸爸名称</label>
+        <input id="dad-name" type="text" maxlength="12" placeholder="杨金洪">
+        <button class="btn primary" id="btn-save">保存</button>
+        <button class="btn danger" id="btn-quit">退出宠物</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="file-avatar" accept="image/*" style="display:none">
+
+<script>
+  const petWrap = document.getElementById('pet-wrap');
+  const pet     = document.getElementById('pet');
+  const bubble  = document.getElementById('bubble');
+  const stage   = document.getElementById('stage');
+
+  // ===== 屏幕工作区 / 窗口大小（与 main.js 保持一致）=====
+  const WIN_W = 200, WIN_H = 260;
+  const SPEED = 0.75;   // px/帧，与主进程一致（匀速）
+  let work = { x: 0, y: 0, width: 0, height: 0 };
+
+  // ===== 随机移动 =====
+  let walking = false;
+  let paused = false;   // 设置面板打开时暂停移动
+  let lastDir = 1; // 1 右，-1 左
+  let targetX = 0, targetY = 0;
+  let curX = 0, curY = 0;
+
+  function stopWalking() {
+    walking = false;
+    pet.classList.remove('walking');
+    petWrap.classList.remove('walking');
+    // 让主进程把目标设为当前位置，窗口停在原地
+    targetX = curX; targetY = curY;
+    window.api.moveTo(Math.round(curX), Math.round(curY));
+  }
+
+  function pickRandomTarget() {
+    const maxX = work.x + work.width  - WIN_W;
+    const maxY = work.y + work.height - WIN_H;
+    return {
+      x: Math.floor(work.x + Math.random() * (maxX - work.x)),
+      y: Math.floor(work.y + Math.random() * (maxY - work.y))
+    };
+  }
+
+  function moveToTarget(t) {
+    const dx = t.x - curX;
+    if (Math.abs(dx) > 5) lastDir = dx > 0 ? 1 : -1;
+    pet.classList.toggle('flip', lastDir === -1);
+
+    walking = true;
+    pet.classList.add('walking');      // 触发身体/手脚动画
+    petWrap.classList.add('walking');  // 触发阴影动画
+    targetX = t.x;
+    targetY = t.y;
+  }
+
+  async function initScreen() {
+    work = await window.api.getWorkArea();
+    curX = Math.floor(work.x + work.width / 2 - WIN_W / 2);
+    curY = Math.floor(work.y + work.height / 2 - WIN_H / 2);
+    targetX = curX; targetY = curY;
+    setTimeout(() => moveToTarget(pickRandomTarget()), 600);
+  }
+  initScreen();
+
+  // 周期检查是否到达目标（匀速模型，与主进程同步估算）
+  setInterval(() => {
+    if (!walking) return;
+    const dx = targetX - curX;
+    const dy = targetY - curY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < SPEED) {
+      curX = targetX; curY = targetY;
+      walking = false;
+      pet.classList.remove('walking');
+      petWrap.classList.remove('walking');
+      setTimeout(() => {
+        if (!walking && !paused) moveToTarget(pickRandomTarget());
+      }, 800 + Math.random() * 1500);
+    } else {
+      curX += (dx / dist) * SPEED;
+      curY += (dy / dist) * SPEED;
+      window.api.moveTo(targetX, targetY);
+    }
+  }, 16);
+
+  // ===== TTS 语音 =====
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN';
+    u.rate = 1.0;
+    u.pitch = 1.1;
+    const voices = window.speechSynthesis.getVoices();
+    const zh = voices.find(v => /zh|Chinese|Mandarin/i.test(v.lang) || /zh|Chinese/i.test(v.name));
+    if (zh) u.voice = zh;
+    window.speechSynthesis.speak(u);
+  }
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => {};
+  }
+
+  // ===== 气泡 / 爱心 =====
+  let bubbleTimer = null;
+  function showBubble(text) {
+    bubble.textContent = text;
+    bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 2200);
+  }
+
+  function spawnHearts() {
+    for (let i = 0; i < 6; i++) {
+      const h = document.createElement('div');
+      h.className = 'heart';
+      h.textContent = ['❤', '💖', '✨', '💕'][i % 4];
+      h.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+      h.style.left = (50 + (Math.random() * 30 - 15)) + '%';
+      h.style.top  = (70 + (Math.random() * 20 - 10)) + '%';
+      h.style.animationDelay = (i * 60) + 'ms';
+      stage.appendChild(h);
+      setTimeout(() => h.remove(), 1100);
+    }
+  }
+
+  // ===== 设置（头像 + 爸爸名称）=====
+  let dadName = '杨金洪';
+  const settingsMask = document.getElementById('settings-mask');
+  const avatarPreview = document.getElementById('avatar-preview');
+  const dadNameInput = document.getElementById('dad-name');
+  const fileInput = document.getElementById('file-avatar');
+  let pendingAvatar = null; // 待保存的头像 dataURL
+
+  async function loadSettings() {
+    // 加载名称
+    const cfg = await window.api.loadConfig();
+    if (cfg && cfg.dadName) dadName = cfg.dadName;
+    dadNameInput.value = dadName;
+    // 加载自定义头像
+    const avatar = await window.api.loadAvatar();
+    if (avatar) applyAvatar(avatar);
+  }
+
+  function applyAvatar(dataUrl) {
+    document.getElementById('avatar').style.background = `url('${dataUrl}') center/cover no-repeat`;
+    avatarPreview.style.background = `url('${dataUrl}') center/cover no-repeat`;
+  }
+
+  function makeLines() {
+    const n = dadName || '爸爸';
+    return [
+      `${n}是我爸爸！`,
+      '爸爸最棒啦！',
+      `${n.length > 2 ? n.slice(-2) : n}爸爸我爱你！`,
+      `我是${n}的小宠物～`
+    ];
+  }
+
+  function openSettings() {
+    paused = true;          // 暂停爬行
+    stopWalking();          // 停在原地
+    dadNameInput.value = dadName;
+    pendingAvatar = null;
+    settingsMask.classList.add('open');
+    dadNameInput.focus();
+  }
+  function closeSettings() {
+    settingsMask.classList.remove('open');
+    paused = false;         // 恢复爬行
+    moveToTarget(pickRandomTarget());
+  }
+
+  settingsMask.addEventListener('click', (e) => {
+    if (e.target === settingsMask) closeSettings(); // 点遮罩关闭
+  });
+
+  document.getElementById('btn-pick-avatar').addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingAvatar = reader.result; // dataURL
+      avatarPreview.style.background = `url('${pendingAvatar}') center/cover no-repeat`;
+    };
+    reader.readAsDataURL(f);
+    fileInput.value = ''; // 允许重复选同一文件
+  });
+
+  document.getElementById('btn-save').addEventListener('click', async () => {
+    // 校验名称
+    const name = dadNameInput.value.trim();
+    if (!name) { dadNameInput.focus(); return; }
+    dadName = name;
+    await window.api.saveConfig({ dadName });
+    if (pendingAvatar) {
+      await window.api.saveAvatar(pendingAvatar);
+      applyAvatar(pendingAvatar);
+      pendingAvatar = null;
+    }
+    closeSettings();
+    // 保存后立刻喊一句
+    const line = makeLines()[0];
+    speak(line);
+    showBubble(line);
+  });
+
+  document.getElementById('btn-quit').addEventListener('click', () => window.api.quit());
+
+  loadSettings();
+
+  // ===== 点击交互 =====
+  document.getElementById('pet-wrap').addEventListener('click', () => {
+    const lines = makeLines();
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    speak(line);
+    showBubble(line);
+    spawnHearts();
+    // 喊话不影响速度；若正在休息则正常走起来
+    if (!walking && !paused) moveToTarget(pickRandomTarget());
+  });
+
+  // 右键打开设置面板
+  window.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (settingsMask.classList.contains('open')) closeSettings();
+    else openSettings();
+  });
+</script>
+</body>
+</html>
